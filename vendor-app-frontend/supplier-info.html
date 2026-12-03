@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Supplier Onboarding - RuchiBazaar</title>
+  <script src="api-config.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
 </head>
 <body class="bg-gradient-to-br from-blue-50 to-blue-100 min-h-screen flex items-center justify-center font-sans">
@@ -131,7 +132,7 @@
 
       try {
         console.log("Updating supplier profile for ID:", user._id);
-        const res = await fetch(`http://localhost:5000/api/supplier/${user._id}`, {
+        const res = await fetch(apiUrl(`/api/supplier/${user._id}`), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(updatedData),

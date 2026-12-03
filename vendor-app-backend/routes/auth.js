@@ -11,10 +11,10 @@ const Order = require("../models/Order");
 const Product = require("../models/Product");
 
 // ===== Multer setup for product images =====
-const uploadDir = path.join(__dirname, "../uploads");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir);
-}
+const uploadDir = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.join(__dirname, "../uploads");
+fs.mkdirSync(uploadDir, { recursive: true });
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -26,6 +26,43 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({ storage });
+
+async function cancelPendingOrder(orderId, vendorPhone) {
+  const filter = { _id: orderId, status: "pending" };
+  if (vendorPhone) filter.vendorPhone = vendorPhone;
+
+  const order = await Order.findOneAndUpdate(
+    filter,
+    { $set: { status: "cancelled" } },
+    { new: true }
+  );
+  if (!order || !order.productId) return order;
+
+  try {
+    const result = await Product.updateOne(
+      { _id: order.productId },
+      { $inc: { quantity: order.quantity } }
+    );
+    if (result.matchedCount !== 1) {
+      throw new Error("Ordered product was not found while restoring stock");
+    }
+  } catch (error) {
+    try {
+      const rollback = await Order.updateOne(
+        { _id: order._id, status: "cancelled" },
+        { $set: { status: "pending" } }
+      );
+      if (rollback.modifiedCount !== 1) {
+        throw new Error("Could not restore the pending order status");
+      }
+    } catch (rollbackError) {
+      console.error("❌ Order cancellation rollback error:", rollbackError);
+    }
+    throw error;
+  }
+
+  return order;
+}
 
 // ===== Signup =====
 router.post("/signup", async (req, res) => {
@@ -154,7 +191,9 @@ router.get("/supplier/dashboard/:supplierId", async (req, res) => {
     const ordersReceivedData = await Order.find({ supplierId });
     const ordersReceived = ordersReceivedData.length;
     const pendingOrders = ordersReceivedData.filter(order => order.status === "pending").length;
-    const totalEarnings = ordersReceivedData.reduce((acc, order) => acc + order.totalAmount, 0);
+    const totalEarnings = ordersReceivedData
+      .filter(order => order.status === "delivered")
+      .reduce((acc, order) => acc + order.totalAmount, 0);
 
     res.status(200).json({
       productsListed,
@@ -285,6 +324,7 @@ router.put("/supplier/:id", async (req, res) => {
       businessType,
       materialCategory,
       experience,
+      pickupSlot,
       address,
     } = req.body;
 
@@ -298,6 +338,7 @@ router.put("/supplier/:id", async (req, res) => {
         businessType,
         materialCategory,
         experience,
+        pickupSlot,
         address,
       },
       { new: true }
@@ -329,31 +370,63 @@ router.get("/products", async (req, res) => {
 router.post("/orders/place", async (req, res) => {
   try {
     const { vendorId, productId, quantity } = req.body;
+    const orderQuantity = Number(quantity);
+
+    if (!mongoose.isValidObjectId(vendorId) || !mongoose.isValidObjectId(productId)) {
+      return res.status(400).json({ message: "Invalid vendor or product" });
+    }
+    if (!Number.isFinite(orderQuantity) || orderQuantity <= 0) {
+      return res.status(400).json({ message: "Quantity must be greater than zero" });
+    }
 
     const vendor = await User.findById(vendorId);
     if (!vendor || vendor.role !== "vendor") {
       return res.status(403).json({ message: "Invalid vendor" });
     }
 
-    const product = await Product.findById(productId);
+    const product = await Product.findOneAndUpdate(
+      { _id: productId, quantity: { $gte: orderQuantity } },
+      { $inc: { quantity: -orderQuantity } },
+      { new: true }
+    );
     if (!product) {
-      return res.status(404).json({ message: "Product not found" });
+      const productExists = await Product.exists({ _id: productId });
+      if (!productExists) {
+        return res.status(404).json({ message: "Product not found" });
+      }
+      return res.status(409).json({ message: "Requested quantity exceeds available stock" });
     }
 
-    const totalAmount = product.price * quantity;
+    const totalAmount = product.price * orderQuantity;
 
     const newOrder = new Order({
       vendorPhone: vendor.phone,
+      productId: product._id,
       supplierId: product.supplierId,
       productName: product.name,
-      quantity,
+      quantity: orderQuantity,
       unit: product.quantityType,
       pricePerKg: product.price,
       totalAmount,
       status: "pending"
     });
 
-    await newOrder.save();
+    try {
+      await newOrder.save();
+    } catch (saveError) {
+      try {
+        const stockRestore = await Product.updateOne(
+          { _id: product._id },
+          { $inc: { quantity: orderQuantity } }
+        );
+        if (stockRestore.matchedCount !== 1) {
+          throw new Error("Product was not found while restoring stock");
+        }
+      } catch (restoreError) {
+        console.error("❌ Stock restoration after failed order error:", restoreError);
+      }
+      throw saveError;
+    }
     res.status(201).json({ message: "Order placed successfully", order: newOrder });
   } catch (error) {
     console.error("❌ Place Order Error:", error);
@@ -393,18 +466,64 @@ router.get("/orders/supplier/:supplierId", async (req, res) => {
   }
 });
 
+// ===== Vendor withdraws a pending order =====
+router.put("/orders/:orderId/cancel", async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { vendorId } = req.body;
+
+    if (!mongoose.isValidObjectId(orderId) || !mongoose.isValidObjectId(vendorId)) {
+      return res.status(400).json({ message: "Invalid order or vendor" });
+    }
+
+    const vendor = await User.findById(vendorId);
+    if (!vendor || vendor.role !== "vendor") {
+      return res.status(403).json({ message: "Invalid vendor" });
+    }
+
+    const order = await cancelPendingOrder(orderId, vendor.phone);
+
+    if (order) {
+      return res.status(200).json({ message: "Order withdrawn successfully", order });
+    }
+
+    const existingOrder = await Order.findById(orderId);
+    if (!existingOrder) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    if (existingOrder.vendorPhone !== vendor.phone) {
+      return res.status(403).json({ message: "You can only withdraw your own orders" });
+    }
+
+    return res.status(409).json({ message: "Only pending orders can be withdrawn" });
+  } catch (error) {
+    console.error("❌ Withdraw Order Error:", error);
+    res.status(500).json({ error: "Failed to withdraw order" });
+  }
+});
+
 // ===== Update Order Status =====
 router.put("/orders/:orderId/status", async (req, res) => {
   try {
     const { status } = req.body;
-    const order = await Order.findByIdAndUpdate(
-      req.params.orderId,
-      { status },
-      { new: true }
-    );
+    if (!["delivered", "cancelled"].includes(status)) {
+      return res.status(400).json({ message: "Status must be delivered or cancelled" });
+    }
+
+    const order = status === "cancelled"
+      ? await cancelPendingOrder(req.params.orderId)
+      : await Order.findOneAndUpdate(
+        { _id: req.params.orderId, status: "pending" },
+        { $set: { status } },
+        { new: true }
+      );
 
     if (!order) {
-      return res.status(404).json({ message: "Order not found" });
+      const existingOrder = await Order.findById(req.params.orderId);
+      if (!existingOrder) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      return res.status(409).json({ message: "Only pending orders can be updated" });
     }
 
     res.status(200).json({ message: "Order status updated", order });

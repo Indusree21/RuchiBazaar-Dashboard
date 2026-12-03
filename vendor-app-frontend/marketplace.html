@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Marketplace - RuchiBazaar</title>
+  <script src="api-config.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap');
@@ -41,7 +42,6 @@
       <a href="vendor-profile.html" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">👤 My Profile</a>
       <a href="vendor-orders.html" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">📦 My Orders</a>
       <a href="marketplace.html" class="block px-4 py-2 rounded bg-indigo-100 text-gray-800 font-medium">🛍️ Marketplace</a>
-      <a href="#" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">⚙️ Settings</a>
     </nav>
   </aside>
 
@@ -49,9 +49,12 @@
   <main class="flex-1 p-8 overflow-y-auto">
     <div class="flex justify-between items-center mb-6">
       <h1 class="text-3xl highlight-title text-gray-800">🛍️ Product Marketplace</h1>
-      <button onclick="logout()" class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 transition">
-        Logout
-      </button>
+      <div class="flex items-center gap-3">
+        <a href="vendor-orders.html" class="bg-indigo-100 text-indigo-800 px-4 py-2 rounded">📦 My Orders</a>
+        <button onclick="logout()" class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 transition">
+          Logout
+        </button>
+      </div>
     </div>
 
     <!-- Filter Section -->
@@ -67,6 +70,21 @@
         <option value="Beverages">Beverages</option>
       </select>
     </div>
+
+    <section class="glass-box mb-6">
+      <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+        <h2 class="text-xl font-semibold text-indigo-700">🛒 Cart (<span id="cartCount">0</span>)</h2>
+        <div class="flex gap-2">
+          <button type="button" id="clearCartButton" onclick="clearCart()" class="text-red-600 px-3 py-2 rounded border border-red-300">Clear Cart</button>
+          <button type="button" id="checkoutButton" onclick="checkoutCart()" class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700">Place Orders</button>
+        </div>
+      </div>
+      <div id="cartContainer" class="space-y-3">
+        <p class="text-gray-600">Your cart is empty.</p>
+      </div>
+      <p class="text-right font-semibold mt-4">Cart total: ₹<span id="cartTotal">0</span></p>
+      <p id="cartMessage" class="text-sm text-red-600 mt-2" role="status"></p>
+    </section>
 
     <!-- Products Grid -->
     <div id="productsContainer" class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -115,6 +133,205 @@
   <script>
     let allProducts = [];
     let currentProduct = null;
+    let cartItems = [];
+    let checkoutInProgress = false;
+
+    function cartStorageKey() {
+      return `vendorCart_${localStorage.getItem("supplierId") || "guest"}`;
+    }
+
+    function loadCart() {
+      try {
+        const savedCart = JSON.parse(localStorage.getItem(cartStorageKey()) || "[]");
+        if (!Array.isArray(savedCart)) throw new Error("Saved cart is not a list");
+        cartItems = savedCart.filter(item =>
+          item && typeof item.productId === "string" &&
+          Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0
+        ).map(item => ({ productId: item.productId, quantity: Number(item.quantity) }));
+      } catch (error) {
+        console.error("Could not load saved cart:", error);
+        cartItems = [];
+        document.getElementById("cartMessage").textContent = "Could not read the saved cart. Start a new cart.";
+      }
+    }
+
+    function saveCart() {
+      localStorage.setItem(cartStorageKey(), JSON.stringify(cartItems));
+    }
+
+    function showCartMessage(message, isError) {
+      const cartMessage = document.getElementById("cartMessage");
+      cartMessage.className = `text-sm mt-2 ${isError ? "text-red-600" : "text-green-700"}`;
+      cartMessage.textContent = message;
+    }
+
+    function updateProductCartButtons() {
+      allProducts.forEach(product => {
+        const button = document.getElementById(`addToCart_${product._id}`);
+        if (!button) return;
+
+        const inCart = cartItems.some(item => item.productId === product._id);
+        const outOfStock = Number(product.quantity) <= 0;
+        button.disabled = inCart || outOfStock;
+        button.textContent = outOfStock
+          ? "Out of Stock"
+          : inCart ? "Added to Cart ✓" : "Add to Cart";
+        button.className = inCart
+          ? "mt-4 w-full bg-green-100 text-green-800 py-2 rounded cursor-default"
+          : "mt-4 w-full bg-green-600 text-white py-2 rounded hover:bg-green-700 transition disabled:opacity-50";
+      });
+    }
+
+    function renderCart() {
+      const container = document.getElementById("cartContainer");
+      const count = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+      let total = 0;
+      let hasInvalidItem = false;
+      document.getElementById("cartCount").textContent = count;
+
+      if (cartItems.length === 0) {
+        container.innerHTML = `<p class="text-gray-600">Your cart is empty.</p>`;
+      } else {
+        container.innerHTML = cartItems.map(item => {
+          const product = allProducts.find(candidate => candidate._id === item.productId);
+          if (!product) {
+            hasInvalidItem = true;
+            return `<div class="flex justify-between items-center border-b pb-3">
+              <p class="text-red-600">This product is no longer available.</p>
+              <button type="button" onclick="removeFromCart('${item.productId}')" class="text-red-600 underline">Remove</button>
+            </div>`;
+          }
+
+          const available = Number(product.quantity);
+          const lineTotal = Number(product.price) * item.quantity;
+          const exceedsStock = item.quantity > available;
+          if (exceedsStock) hasInvalidItem = true;
+          total += lineTotal;
+
+          return `<div class="flex flex-wrap justify-between items-center gap-3 border-b pb-3">
+            <div>
+              <p class="font-semibold">${product.name}</p>
+              <p class="text-sm text-gray-600">₹${product.price} per ${product.quantityType} · Available: ${available} ${product.quantityType}</p>
+              ${exceedsStock ? `<p class="text-sm text-red-600">Quantity exceeds available stock.</p>` : ""}
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-sm" for="cartQuantity_${item.productId}">Qty</label>
+              <input id="cartQuantity_${item.productId}" type="number" min="0.01" step="any" value="${item.quantity}" onchange="updateCartQuantity('${item.productId}', this.value)" class="w-24 px-2 py-1 border rounded" />
+              <span class="font-medium">₹${lineTotal}</span>
+              <button type="button" onclick="removeFromCart('${item.productId}')" class="text-red-600 underline">Remove</button>
+            </div>
+          </div>`;
+        }).join("");
+      }
+
+      document.getElementById("cartTotal").textContent = total;
+      document.getElementById("checkoutButton").disabled = cartItems.length === 0 || hasInvalidItem || checkoutInProgress;
+      document.getElementById("clearCartButton").disabled = cartItems.length === 0 || checkoutInProgress;
+      updateProductCartButtons();
+    }
+
+    function addToCart(productId) {
+      const vendorId = localStorage.getItem("supplierId");
+      const role = localStorage.getItem("userRole");
+      if (!vendorId || role !== "vendor") {
+        window.location.href = "login.html";
+        return;
+      }
+
+      const product = allProducts.find(candidate => candidate._id === productId);
+      if (!product) {
+        return;
+      }
+
+      const existing = cartItems.find(item => item.productId === productId);
+      const nextQuantity = (existing ? existing.quantity : 0) + 1;
+      if (nextQuantity > Number(product.quantity)) {
+        return;
+      }
+
+      if (existing) existing.quantity = nextQuantity;
+      else cartItems.push({ productId, quantity: 1 });
+      saveCart();
+      renderCart();
+    }
+
+    function updateCartQuantity(productId, value) {
+      const quantity = Number(value);
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        showCartMessage("Enter a quantity greater than zero.", true);
+        renderCart();
+        return;
+      }
+      const item = cartItems.find(entry => entry.productId === productId);
+      if (!item) return;
+      item.quantity = quantity;
+      showCartMessage("", false);
+      saveCart();
+      renderCart();
+    }
+
+    function removeFromCart(productId) {
+      cartItems = cartItems.filter(item => item.productId !== productId);
+      saveCart();
+      renderCart();
+    }
+
+    function clearCart() {
+      cartItems = [];
+      saveCart();
+      showCartMessage("", false);
+      renderCart();
+    }
+
+    async function checkoutCart() {
+      const vendorId = localStorage.getItem("supplierId");
+      if (!vendorId || localStorage.getItem("userRole") !== "vendor") {
+        alert("Please log in as a vendor to place orders.");
+        window.location.href = "login.html";
+        return;
+      }
+
+      if (!cartItems.length || checkoutInProgress) return;
+      const invalidItem = cartItems.find(item => {
+        const product = allProducts.find(candidate => candidate._id === item.productId);
+        return !product || item.quantity > Number(product.quantity);
+      });
+      if (invalidItem) {
+        showCartMessage("Remove unavailable products or adjust quantities before checkout.", true);
+        renderCart();
+        return;
+      }
+
+      checkoutInProgress = true;
+      renderCart();
+      let placedCount = 0;
+      try {
+        for (const item of [...cartItems]) {
+          const res = await fetch(apiUrl("/api/orders/place"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ vendorId, productId: item.productId, quantity: item.quantity })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.message || "Failed to place an order");
+
+          cartItems = cartItems.filter(entry => entry.productId !== item.productId);
+          saveCart();
+          placedCount++;
+        }
+
+        showCartMessage(`${placedCount} order${placedCount === 1 ? "" : "s"} placed successfully.`, false);
+        if (placedCount > 0) await loadProducts();
+      } catch (error) {
+        console.error("Cart checkout failed:", error);
+        showCartMessage(placedCount
+          ? `${placedCount} order${placedCount === 1 ? "" : "s"} placed; remaining cart items were kept. ${error.message}`
+          : error.message, true);
+      } finally {
+        checkoutInProgress = false;
+        renderCart();
+      }
+    }
 
     function logout() {
       localStorage.removeItem("supplierId");
@@ -124,11 +341,12 @@
 
     async function loadProducts() {
       try {
-        const res = await fetch("http://localhost:5000/api/products");
+        const res = await fetch(apiUrl("/api/products"));
         if (!res.ok) throw new Error("Failed to fetch products");
         
         allProducts = await res.json();
         displayProducts(allProducts);
+        renderCart();
       } catch (error) {
         console.error("Error loading products:", error);
         alert("Failed to load products");
@@ -149,17 +367,22 @@
         productCard.className = "glass-box shadow hover:shadow-xl transition cursor-pointer";
 
         const supplierName = product.supplierId?.businessName || product.supplierId?.name || "Unknown Supplier";
+        const outOfStock = Number(product.quantity) <= 0;
+        const inCart = cartItems.some(item => item.productId === product._id);
 
         productCard.innerHTML = `
-          <img src="http://localhost:5000${product.imageUrl}" alt="${product.name}" class="w-full h-48 object-cover rounded mb-3" />
+          <img src="${apiUrl(product.imageUrl)}" alt="${product.name}" class="w-full h-48 object-cover rounded mb-3" />
           <h3 class="text-xl font-semibold text-indigo-700">${product.name}</h3>
           <p class="text-gray-600 text-sm">Category: ${product.category}</p>
           <p class="text-gray-600 text-sm">Supplier: ${supplierName}</p>
           <p class="text-gray-800 font-semibold mt-2">₹${product.price} per ${product.quantityType}</p>
           <p class="text-gray-600 text-sm">Available: ${product.quantity} ${product.quantityType}</p>
           <p class="text-gray-600 mt-2 text-sm">${product.description || ''}</p>
-          <button onclick="openOrderModal('${product._id}')" class="mt-4 w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700 transition">
-            Buy Now
+          <button id="addToCart_${product._id}" onclick="addToCart('${product._id}')" ${outOfStock || inCart ? "disabled" : ""} class="mt-4 w-full ${inCart ? "bg-green-100 text-green-800 cursor-default" : "bg-green-600 text-white hover:bg-green-700 transition disabled:opacity-50"} py-2 rounded">
+            ${outOfStock ? "Out of Stock" : inCart ? "Added to Cart ✓" : "Add to Cart"}
+          </button>
+          <button onclick="openOrderModal('${product._id}')" ${outOfStock ? "disabled" : ""} class="mt-4 w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700 transition disabled:opacity-50">
+            ${outOfStock ? "Out of Stock" : "Buy Now"}
           </button>
         `;
 
@@ -218,10 +441,10 @@
       }
 
       const productId = document.getElementById("modalProductId").value;
-      const quantity = document.getElementById("orderQuantity").value;
+      const quantity = Number(document.getElementById("orderQuantity").value);
 
       try {
-        const res = await fetch("http://localhost:5000/api/orders/place", {
+        const res = await fetch(apiUrl("/api/orders/place"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ vendorId, productId, quantity })
@@ -232,6 +455,7 @@
         if (res.ok) {
           alert("✅ Order placed successfully!");
           closeModal();
+          await loadProducts();
         } else {
           alert(data.message || "Failed to place order");
         }
@@ -251,6 +475,7 @@
       }
     });
 
+    loadCart();
     loadProducts();
   </script>
 </body>

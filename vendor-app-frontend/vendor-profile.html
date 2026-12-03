@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>My Profile - RuchiBazaar</title>
+  <script src="api-config.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap');
@@ -41,7 +42,6 @@
       <a href="vendor-profile.html" class="block px-4 py-2 rounded bg-indigo-100 text-gray-800 font-medium">👤 My Profile</a>
       <a href="vendor-orders.html" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">📦 My Orders</a>
       <a href="marketplace.html" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">🛍️ Marketplace</a>
-      <a href="#" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">⚙️ Settings</a>
     </nav>
   </aside>
 
@@ -129,6 +129,7 @@
   <script>
     function logout() {
       localStorage.removeItem("supplierId");
+      localStorage.removeItem("userRole");
       window.location.href = "index.html";
     }
 
@@ -147,7 +148,7 @@
       }
 
       try {
-        const res = await fetch(`http://localhost:5000/api/vendor/profile/${vendorId}`);
+        const res = await fetch(apiUrl(`/api/vendor/profile/${vendorId}`));
         if (!res.ok) throw new Error("Failed to fetch profile");
 
         const vendor = await res.json();
@@ -189,7 +190,7 @@
       };
 
       try {
-        const res = await fetch(`http://localhost:5000/api/vendor/profile/${vendorId}`, {
+        const res = await fetch(apiUrl(`/api/vendor/profile/${vendorId}`), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(updatedData),
@@ -199,23 +200,23 @@
 
         alert("✅ Profile updated successfully!");
         await loadVendorProfile();
+        return true;
       } catch (err) {
         console.error("Error updating profile:", err);
         alert("Failed to update profile.");
+        return false;
       }
     }
 
     document.addEventListener("DOMContentLoaded", () => {
-      // Start with form editable (not read-only)
-      setFormReadOnly(false);
+      setFormReadOnly(true);
       loadVendorProfile();
 
       const editBtn = document.getElementById("editBtn");
       const saveBtn = document.getElementById("saveBtn");
 
-      // Hide edit button, show save button by default
-      editBtn.classList.add("hidden");
-      saveBtn.classList.remove("hidden");
+      editBtn.classList.remove("hidden");
+      saveBtn.classList.add("hidden");
 
       editBtn.addEventListener("click", () => {
         setFormReadOnly(false);
@@ -225,11 +226,12 @@
 
       document.getElementById("vendorProfileForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        await saveVendorProfile();
-        // Keep form editable after save
-        setFormReadOnly(false);
-        saveBtn.classList.remove("hidden");
-        editBtn.classList.add("hidden");
+        const saved = await saveVendorProfile();
+        if (saved) {
+          setFormReadOnly(true);
+          saveBtn.classList.add("hidden");
+          editBtn.classList.remove("hidden");
+        }
       });
     });
   </script>

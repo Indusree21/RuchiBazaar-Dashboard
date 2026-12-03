@@ -289,7 +289,7 @@ class RuchiBazaarChatbot {
       // Supplier queries
       if (this.userRole === 'supplier') {
         // Fetch orders first
-        const res = await fetch(`http://localhost:5000/api/orders/supplier/${userId}`);
+        const res = await fetch(apiUrl(`/api/orders/supplier/${userId}`));
         const orders = await res.json();
 
         // Specific date queries FIRST
@@ -339,7 +339,7 @@ class RuchiBazaarChatbot {
 
         // Products count
         if (question.includes('how many') && question.includes('product') && !question.includes('delivered')) {
-          const productsRes = await fetch(`http://localhost:5000/api/products/supplier/${userId}`);
+          const productsRes = await fetch(apiUrl(`/api/products/supplier/${userId}`));
           const products = await productsRes.json();
           return `You currently have ${products.length} product(s) listed on RuchiBazaar. ${products.length === 0 ? 'Click "Add New Product" to start listing your products!' : 'You can view them in the "My Products" section.'}`;
         }
@@ -382,7 +382,7 @@ class RuchiBazaarChatbot {
 
         // Total earnings
         if (question.includes('earning') || question.includes('total') || question.includes('made') || question.includes('revenue')) {
-          const dashRes = await fetch(`http://localhost:5000/api/supplier/dashboard/${userId}`);
+          const dashRes = await fetch(apiUrl(`/api/supplier/dashboard/${userId}`));
           const data = await dashRes.json();
           return `Your total earnings are ₹${data.totalEarnings || 0} from ${data.ordersReceived || 0} order(s). You have ${data.pendingOrders || 0} pending order(s). Keep up the great work!`;
         }
@@ -397,7 +397,7 @@ class RuchiBazaarChatbot {
 
       // Vendor queries
       if (this.userRole === 'vendor') {
-        const res = await fetch(`http://localhost:5000/api/orders/vendor/${userId}`);
+        const res = await fetch(apiUrl(`/api/orders/vendor/${userId}`));
         const orders = await res.json();
 
         // Specific date queries FIRST (before general queries)
@@ -492,7 +492,7 @@ class RuchiBazaarChatbot {
         if (question.includes('nearby') || question.includes('near me') || question.includes('near by') || question.includes('local') || question.includes('suggest')) {
           try {
             // Get vendor's location
-            const vendorRes = await fetch(`http://localhost:5000/api/vendor/profile/${userId}`);
+            const vendorRes = await fetch(apiUrl(`/api/vendor/profile/${userId}`));
             const vendor = await vendorRes.json();
             
             console.log("Vendor location:", vendor.address);
@@ -502,7 +502,7 @@ class RuchiBazaarChatbot {
             }
 
             // Get all products with supplier info
-            const productsRes = await fetch(`http://localhost:5000/api/products`);
+            const productsRes = await fetch(apiUrl("/api/products"));
             const products = await productsRes.json();
             
             console.log("Total products found:", products.length);

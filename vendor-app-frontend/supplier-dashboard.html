@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Supplier Dashboard - RuchiBazaar</title>
+  <script src="api-config.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap');
@@ -35,6 +36,13 @@
       background-color: #d1fae5; /* green-100 */
       font-weight: 600;
     }
+
+    .sales-bar {
+      min-height: 0;
+      background: linear-gradient(to top, #059669, #6ee7b7);
+      border-radius: 0.5rem 0.5rem 0 0;
+      transition: height 0.3s ease;
+    }
   </style>
 </head>
 <body class="flex h-screen">
@@ -43,11 +51,10 @@
   <aside class="w-64 bg-white bg-opacity-80 backdrop-blur-lg shadow-md p-6 flex flex-col space-y-3">
     <div class="text-2xl ruchi-logo mb-4">🛒 <span>RuchiBazaar</span></div>
     <nav id="sidebarNav" class="space-y-3 mt-4 flex-grow">
-      <a href="#" id="dashboardLink" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium active-sidebar">🏠 Dashboard</a>
-      <a href="#" id="profileLink" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">👤 My Profile</a>
-      <a href="#" id="productsLink" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">📦 My Products</a>
+      <a href="supplier-dashboard.html" id="dashboardLink" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium active-sidebar">🏠 Dashboard</a>
+      <a href="supplier-dashboard.html?section=profile" id="profileLink" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">👤 My Profile</a>
+      <a href="supplier-dashboard.html?section=products" id="productsLink" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">📦 My Products</a>
       <a href="supplier-orders.html" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">📝 Orders Received</a>
-      <a href="#" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">⚙️ Settings</a>
     </nav>
     <button onclick="logout()" class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 transition mt-auto">
       Logout
@@ -80,6 +87,64 @@
         </div>
       </div>
 
+      <section class="mb-8">
+        <h2 class="text-2xl highlight-title text-gray-800 mb-4">Supplier Insights</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-5">
+          <div class="glass-box shadow border-t-4 border-green-400">
+            <p class="text-sm text-gray-600">Completed Sales</p>
+            <p id="completedSalesInsight" class="text-2xl font-semibold text-gray-800 mt-2">₹0</p>
+            <p class="text-xs text-gray-500 mt-1">Value of delivered orders</p>
+          </div>
+          <div class="glass-box shadow border-t-4 border-yellow-400">
+            <p class="text-sm text-gray-600">Pending Order Value</p>
+            <p id="pendingValueInsight" class="text-2xl font-semibold text-gray-800 mt-2">₹0</p>
+            <p class="text-xs text-gray-500 mt-1">Value awaiting fulfillment</p>
+          </div>
+          <div class="glass-box shadow border-t-4 border-indigo-400">
+            <p class="text-sm text-gray-600">Listed Inventory Value</p>
+            <p id="inventoryValueInsight" class="text-2xl font-semibold text-gray-800 mt-2">₹0</p>
+            <p class="text-xs text-gray-500 mt-1">Remaining stock × listed price</p>
+          </div>
+          <div class="glass-box shadow border-t-4 border-red-400">
+            <p class="text-sm text-gray-600">Out-of-Stock Products</p>
+            <p id="outOfStockInsight" class="text-2xl font-semibold text-gray-800 mt-2">0</p>
+            <p class="text-xs text-gray-500 mt-1">Products that need restocking</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div class="glass-box shadow xl:col-span-2">
+            <h3 class="text-lg font-semibold text-gray-800">Completed Sales Trend</h3>
+            <p class="text-sm text-gray-600 mb-3">Delivered order value over the last six months</p>
+            <div id="supplierSalesChart" class="flex items-end gap-3 h-40 pt-4" aria-label="Monthly completed sales chart"></div>
+          </div>
+          <div class="glass-box shadow">
+            <h3 class="text-lg font-semibold text-gray-800">Order Status Breakdown</h3>
+            <p class="text-sm text-gray-600 mb-5">Current progress of received orders</p>
+            <div class="flex h-3 overflow-hidden rounded-full bg-gray-200 mb-4">
+              <span id="supplierPendingBar" class="bg-yellow-400 h-full"></span>
+              <span id="supplierDeliveredBar" class="bg-green-500 h-full"></span>
+              <span id="supplierCancelledBar" class="bg-red-400 h-full"></span>
+            </div>
+            <div class="space-y-3 text-sm">
+              <div class="flex justify-between"><span class="text-yellow-700">● Pending</span><strong id="supplierPendingCount">0</strong></div>
+              <div class="flex justify-between"><span class="text-green-700">● Delivered</span><strong id="supplierDeliveredCount">0</strong></div>
+              <div class="flex justify-between"><span class="text-red-700">● Cancelled</span><strong id="supplierCancelledCount">0</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-box shadow mt-5">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-semibold text-gray-800">Recent Incoming Orders</h3>
+            <a href="supplier-orders.html" class="text-green-700 font-medium hover:underline">Manage orders</a>
+          </div>
+          <div id="supplierRecentOrders" class="space-y-3">
+            <p class="text-gray-600">Loading recent orders...</p>
+          </div>
+        </div>
+      </section>
+
       <!-- Quick Actions Section -->
       <h2 class="text-2xl highlight-title text-gray-800 mb-4">Quick Actions</h2>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -91,12 +156,31 @@
           <h3 class="text-lg text-green-700">📥 Manage Orders</h3>
           <p class="text-sm text-gray-700 mt-1">View, accept or reject incoming orders.</p>
         </div>
-        <div class="glass-box shadow hover:shadow-xl transition cursor-pointer">
+        <button type="button" id="reportsButton" class="glass-box shadow hover:shadow-xl transition cursor-pointer text-left w-full">
           <h3 class="text-lg text-green-700">📈 Sales Reports</h3>
           <p class="text-sm text-gray-700 mt-1">Analyze your sales and earnings history.</p>
-        </div>
+        </button>
       </div>
     </section>
+
+      <section id="reportsSection" class="hidden">
+        <h2 class="text-2xl highlight-title text-gray-800 mb-6">📈 Sales Reports</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="glass-box text-center shadow">
+            <h3 class="text-lg text-green-700">Orders Received</h3>
+            <p id="reportOrdersReceived" class="text-3xl text-gray-800 mt-2">0</p>
+          </div>
+          <div class="glass-box text-center shadow">
+            <h3 class="text-lg text-green-700">Completed Sales</h3>
+            <p id="reportCompletedSales" class="text-2xl text-gray-800 mt-2">₹0</p>
+          </div>
+          <div class="glass-box text-center shadow">
+            <h3 class="text-lg text-green-700">Pending Sales</h3>
+            <p id="reportPendingSales" class="text-2xl text-gray-800 mt-2">₹0</p>
+          </div>
+        </div>
+        <button type="button" id="backToDashboard" class="mt-6 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">Back to Dashboard</button>
+      </section>
     
 <!-- Profile Content -->
 <div id="supplierProfile" class="hidden p-4">
@@ -161,6 +245,7 @@
 
     function logout() {
       localStorage.removeItem("supplierId");
+      localStorage.removeItem("userRole");
       window.location.href = "index.html";
     }
 
@@ -170,17 +255,142 @@
       if (!supplierId) return;
 
       try {
-        const res = await fetch(`http://localhost:5000/api/supplier/dashboard/${supplierId}`);
+        const [summaryRes, ordersRes, productsRes] = await Promise.all([
+          fetch(apiUrl(`/api/supplier/dashboard/${supplierId}`)),
+          fetch(apiUrl(`/api/orders/supplier/${supplierId}`)),
+          fetch(apiUrl(`/api/products/supplier/${supplierId}`))
+        ]);
+        if (!summaryRes.ok || !ordersRes.ok || !productsRes.ok) {
+          throw new Error("Failed to load supplier dashboard data");
+        }
 
-        const data = await res.json();
+        const [data, orders, products] = await Promise.all([
+          summaryRes.json(),
+          ordersRes.json(),
+          productsRes.json()
+        ]);
 
         document.getElementById("productsListed").textContent = data.productsListed || 0;
         document.getElementById("ordersReceived").textContent = data.ordersReceived || 0;
         document.getElementById("pendingOrders").textContent = data.pendingOrders || 0;
         document.getElementById("totalEarnings").textContent = `₹${data.totalEarnings || 0}`;
+        renderSupplierInsights(orders, products);
       } catch (error) {
         console.error("Error loading supplier dashboard:", error);
       }
+    }
+
+    function renderSupplierInsights(orders, products) {
+      const deliveredOrders = orders.filter(order => order.status === "delivered");
+      const pendingOrders = orders.filter(order => order.status === "pending");
+      const cancelledOrders = orders.filter(order => order.status === "cancelled");
+      const formatCurrency = amount => `₹${Number(amount || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+      const completedSales = deliveredOrders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
+      const pendingValue = pendingOrders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
+      const inventoryValue = products.reduce(
+        (sum, product) => sum + Number(product.quantity || 0) * Number(product.price || 0),
+        0
+      );
+      const outOfStock = products.filter(product => Number(product.quantity) <= 0).length;
+
+      document.getElementById("completedSalesInsight").textContent = formatCurrency(completedSales);
+      document.getElementById("pendingValueInsight").textContent = formatCurrency(pendingValue);
+      document.getElementById("inventoryValueInsight").textContent = formatCurrency(inventoryValue);
+      document.getElementById("outOfStockInsight").textContent = outOfStock;
+      document.getElementById("supplierPendingCount").textContent = pendingOrders.length;
+      document.getElementById("supplierDeliveredCount").textContent = deliveredOrders.length;
+      document.getElementById("supplierCancelledCount").textContent = cancelledOrders.length;
+
+      const now = new Date();
+      const months = Array.from({ length: 6 }, (_, index) => {
+        const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
+        const amount = deliveredOrders.reduce((sum, order) => {
+          const orderDate = new Date(order.orderDate);
+          return orderDate.getFullYear() === date.getFullYear() && orderDate.getMonth() === date.getMonth()
+            ? sum + Number(order.totalAmount || 0)
+            : sum;
+        }, 0);
+        return { label: date.toLocaleDateString(undefined, { month: "short" }), amount };
+      });
+      const maxSales = Math.max(...months.map(month => month.amount), 0);
+      const chart = document.getElementById("supplierSalesChart");
+      chart.innerHTML = "";
+      months.forEach(month => {
+        const column = document.createElement("div");
+        column.className = "flex flex-col items-center justify-end flex-1 h-full";
+
+        const value = document.createElement("span");
+        value.className = "text-xs text-gray-600 mb-1";
+        value.textContent = month.amount ? formatCurrency(month.amount) : "—";
+
+        const bar = document.createElement("div");
+        bar.className = "sales-bar w-full";
+        bar.style.height = maxSales && month.amount ? `${Math.max(8, month.amount / maxSales * 70)}%` : "0";
+        bar.title = `${month.label}: ${formatCurrency(month.amount)}`;
+
+        const label = document.createElement("span");
+        label.className = "text-xs text-gray-600 mt-2";
+        label.textContent = month.label;
+
+        column.append(value, bar, label);
+        chart.appendChild(column);
+      });
+
+      const totalOrders = orders.length;
+      [
+        ["supplierPendingBar", pendingOrders.length],
+        ["supplierDeliveredBar", deliveredOrders.length],
+        ["supplierCancelledBar", cancelledOrders.length]
+      ].forEach(([id, count]) => {
+        document.getElementById(id).style.width = totalOrders ? `${count / totalOrders * 100}%` : "0";
+      });
+
+      const recentContainer = document.getElementById("supplierRecentOrders");
+      recentContainer.innerHTML = "";
+      const recentOrders = [...orders]
+        .sort((a, b) => new Date(b.orderDate) - new Date(a.orderDate))
+        .slice(0, 3);
+
+      if (recentOrders.length === 0) {
+        recentContainer.innerHTML = `<p class="text-gray-600">No orders received yet. New vendor orders will appear here.</p>`;
+        return;
+      }
+
+      const statusClasses = {
+        pending: "bg-yellow-100 text-yellow-800",
+        delivered: "bg-green-100 text-green-800",
+        cancelled: "bg-red-100 text-red-800"
+      };
+      recentOrders.forEach(order => {
+        const row = document.createElement("a");
+        row.href = "supplier-orders.html";
+        row.className = "flex flex-wrap justify-between items-center gap-3 p-4 bg-white bg-opacity-70 rounded-lg border-l-4 border-green-400 hover:bg-white transition";
+
+        const details = document.createElement("div");
+        const productName = document.createElement("p");
+        productName.className = "font-semibold text-green-800";
+        productName.textContent = order.productName || "Order";
+
+        const info = document.createElement("p");
+        info.className = "text-sm text-gray-600 mt-1";
+        const orderDate = new Date(order.orderDate);
+        const dateText = Number.isNaN(orderDate.getTime()) ? "Date unavailable" : orderDate.toLocaleDateString();
+        info.textContent = `${order.quantity} ${order.unit} · ${dateText}`;
+        details.append(productName, info);
+
+        const summary = document.createElement("div");
+        summary.className = "flex items-center gap-3";
+        const total = document.createElement("span");
+        total.className = "font-semibold text-gray-800";
+        total.textContent = formatCurrency(order.totalAmount);
+
+        const status = document.createElement("span");
+        status.className = `px-3 py-1 rounded-full text-xs font-semibold ${statusClasses[order.status] || "bg-gray-100 text-gray-700"}`;
+        status.textContent = order.status || "unknown";
+        summary.append(total, status);
+        row.append(details, summary);
+        recentContainer.appendChild(row);
+      });
     }
 
     // Load products list for supplier
@@ -193,7 +403,7 @@
       }
 
       try {
-        const res = await fetch(`http://localhost:5000/api/products/supplier/${supplierId}`);
+        const res = await fetch(apiUrl(`/api/products/supplier/${supplierId}`));
         if (!res.ok) throw new Error("Failed to fetch products");
         const products = await res.json();
 
@@ -210,7 +420,7 @@
           productCard.className = "glass-box shadow hover:shadow-lg transition p-4 rounded";
 
           productCard.innerHTML = `
-            <img src="${product.imageUrl}" alt="${product.name}" class="w-full h-40 object-cover rounded mb-3" />
+            <img src="${apiUrl(product.imageUrl)}" alt="${product.name}" class="w-full h-40 object-cover rounded mb-3" />
             <h3 class="text-lg font-semibold text-green-700">${product.name}</h3>
             <p class="text-gray-700">${product.category}</p>
             <p class="text-gray-800 font-semibold">Quantity: ${product.quantity} ${product.quantityType}</p>
@@ -230,6 +440,7 @@
     // Sidebar link handlers for tab toggling
     const dashboardSection = document.getElementById("dashboardSection");
     const productsSection = document.getElementById("productsSection");
+    const reportsSection = document.getElementById("reportsSection");
 
     const dashboardLink = document.getElementById("dashboardLink");
     const productsLink = document.getElementById("productsLink");
@@ -239,44 +450,77 @@
       [dashboardLink, productsLink, profileLink].forEach(link => {
         link.classList.remove("active-sidebar");
       });
-      activeLink.classList.add("active-sidebar");
+      if (activeLink) activeLink.classList.add("active-sidebar");
+    }
+
+    function showSection(section, activeLink) {
+      dashboardSection.classList.toggle("hidden", section !== "dashboard");
+      productsSection.classList.toggle("hidden", section !== "products");
+      profileSection.classList.toggle("hidden", section !== "profile");
+      reportsSection.classList.toggle("hidden", section !== "reports");
+      setActiveLink(activeLink);
     }
 
     dashboardLink.addEventListener("click", (e) => {
       e.preventDefault();
-      dashboardSection.classList.remove("hidden");
-      productsSection.classList.add("hidden");
-      setActiveLink(dashboardLink);
+      showSection("dashboard", dashboardLink);
     });
 
     productsLink.addEventListener("click", (e) => {
       e.preventDefault();
-      dashboardSection.classList.add("hidden");
-      productsSection.classList.remove("hidden");
-      setActiveLink(productsLink);
+      showSection("products", productsLink);
       loadMyProducts();
     });
 
     const profileSection = document.getElementById("supplierProfile");
+    const reportsButton = document.getElementById("reportsButton");
+    const backToDashboard = document.getElementById("backToDashboard");
 
-// Handle profile sidebar click
-profileLink.addEventListener("click", async (e) => {
-  e.preventDefault();
-  dashboardSection.classList.add("hidden");
-  productsSection.classList.add("hidden");
-  profileSection.classList.remove("hidden");
-  setActiveLink(profileLink);
+    profileLink.addEventListener("click", async (e) => {
+      e.preventDefault();
+      showSection("profile", profileLink);
+      await loadSupplierProfile();
+    });
 
-  // Load supplier details
-  await loadSupplierProfile();
-});
+    reportsButton.addEventListener("click", async () => {
+      showSection("reports");
+      await loadSalesReport();
+    });
+
+    backToDashboard.addEventListener("click", () => {
+      showSection("dashboard", dashboardLink);
+    });
+
+    async function loadSalesReport() {
+      const supplierId = localStorage.getItem("supplierId");
+      if (!supplierId) return;
+
+      try {
+        const res = await fetch(apiUrl(`/api/orders/supplier/${supplierId}`));
+        if (!res.ok) throw new Error("Failed to fetch supplier orders");
+        const orders = await res.json();
+        const completedSales = orders
+          .filter(order => order.status === "delivered")
+          .reduce((total, order) => total + Number(order.totalAmount || 0), 0);
+        const pendingSales = orders
+          .filter(order => order.status === "pending")
+          .reduce((total, order) => total + Number(order.totalAmount || 0), 0);
+
+        document.getElementById("reportOrdersReceived").textContent = orders.length;
+        document.getElementById("reportCompletedSales").textContent = `₹${completedSales}`;
+        document.getElementById("reportPendingSales").textContent = `₹${pendingSales}`;
+      } catch (error) {
+        console.error("Error loading sales report:", error);
+        alert("Failed to load sales report.");
+      }
+    }
 
 async function loadSupplierProfile() {
   const supplierId = localStorage.getItem("supplierId");
   if (!supplierId) return;
 
   try {
-    const res = await fetch(`http://localhost:5000/api/supplier/${supplierId}`);
+    const res = await fetch(apiUrl(`/api/supplier/${supplierId}`));
     if (!res.ok) throw new Error("Failed to fetch supplier profile");
 
     const supplier = await res.json();
@@ -306,76 +550,34 @@ async function loadSupplierProfile() {
 
 
 
-// Save profile form
-document.getElementById("supplierProfileForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const supplierId = localStorage.getItem("supplierId");
-  if (!supplierId) return;
-  const updatedData = {
-    name: document.getElementById("supplierName").value,
-    phone: document.getElementById("supplierPhone").value,
-    role: document.getElementById("supplierRole").value,
-    businessName: document.getElementById("supplierBusinessName").value,
-    businessType: document.getElementById("supplierBusinessType").value,
-    materialCategory: document.getElementById("supplierMaterialCategory").value,
-    experience: document.getElementById("supplierExperience").value,
-    pickupSlot: document.getElementById("supplierPickupSlot").value,
-    address: {
-      street: document.getElementById("supplierStreet").value,
-      village: document.getElementById("supplierVillage").value,
-      district: document.getElementById("supplierDistrict").value,
-      state: document.getElementById("supplierState").value,
-      pincode: document.getElementById("supplierPincode").value,
-    },
-  };
-
-
-  try {
-    const res = await fetch(`http://localhost:5000/api/supplier/${supplierId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updatedData),
-    });
-
-    if (!res.ok) throw new Error("Failed to update profile");
-
-    alert("✅ Profile updated successfully!");
-    await loadSupplierProfile();
-  } catch (err) {
-    console.error("Error updating profile:", err);
-    alert("Failed to update profile.");
-  }
-});
 // ---------- Profile Edit/Save Toggle ----------
 function setFormReadOnly(readOnly) {
-  document.querySelectorAll("#supplierProfileForm input").forEach(el => {
+  document.querySelectorAll("#supplierProfileForm input:not(#supplierRole)").forEach(el => {
     el.disabled = readOnly;
   });
 }
 
-// When page loads -> editable by default
 document.addEventListener("DOMContentLoaded", () => {
-  setFormReadOnly(false); // Start editable
-
   const editBtn = document.getElementById("editBtn");
   const saveBtn = document.getElementById("saveBtn");
-
-  // Hide edit button, show save button by default
-  editBtn.classList.add("hidden");
-  saveBtn.classList.remove("hidden");
+  setFormReadOnly(true);
+  editBtn.classList.remove("hidden");
+  saveBtn.classList.add("hidden");
 
   editBtn.addEventListener("click", () => {
-    setFormReadOnly(false); // enable editing
+    setFormReadOnly(false);
     editBtn.classList.add("hidden");
     saveBtn.classList.remove("hidden");
   });
 
   document.getElementById("supplierProfileForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    await saveSupplierProfile(); // call save
-    setFormReadOnly(false);       // keep editable
-    saveBtn.classList.remove("hidden");
-    editBtn.classList.add("hidden");
+    const saved = await saveSupplierProfile();
+    if (saved) {
+      setFormReadOnly(true);
+      saveBtn.classList.add("hidden");
+      editBtn.classList.remove("hidden");
+    }
   });
 });
 
@@ -403,7 +605,7 @@ async function saveSupplierProfile() {
   };
 
   try {
-    const res = await fetch(`http://localhost:5000/api/supplier/${supplierId}`, {
+    const res = await fetch(apiUrl(`/api/supplier/${supplierId}`), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(updatedData),
@@ -413,14 +615,23 @@ async function saveSupplierProfile() {
 
     alert("✅ Profile updated successfully!");
     await loadSupplierProfile();
+    return true;
   } catch (err) {
     console.error("Error updating profile:", err);
     alert("Failed to update profile.");
+    return false;
   }
 }
 
-// Initially load dashboard summary
     loadSupplierDashboard();
+    const initialSection = new URLSearchParams(window.location.search).get("section");
+    if (initialSection === "products") {
+      showSection("products", productsLink);
+      loadMyProducts();
+    } else if (initialSection === "profile") {
+      showSection("profile", profileLink);
+      loadSupplierProfile();
+    }
 
   </script>
 </body>

@@ -57,6 +57,21 @@ A complete marketplace platform connecting street food vendors with vegetable su
    ```
 2. Visit: `http://localhost:8080`
 
+## Deploy to Render and MongoDB Atlas
+
+The `render.yaml` Blueprint deploys the frontend and API as one Render web service. Product images are stored on a persistent Render disk, so the service uses a paid Render instance.
+
+1. Push this repository to a Git provider connected to Render. Do not commit `.env`, database dumps, or credentials.
+2. Create a MongoDB Atlas cluster and a database user with access to the application database. Allow the Render service's outbound IP ranges in Atlas Network Access.
+3. In Render, create a new Blueprint from this repository and provide `MONGO_URI` when prompted. Keep the connection string in Render's environment settings, not in source files.
+4. Render deploys the app and reports a URL such as `https://ruchibazaar.onrender.com`. The frontend and `/api` endpoints share this origin; `/api/health` is the readiness check.
+5. To carry over existing accounts, products, and orders, export the local MongoDB database with `mongodump` and import it into Atlas with `mongorestore`. Keep the dump outside the repository. Existing files in `vendor-app-backend/uploads/` are copied to the persistent disk on first startup; include any images referenced by the imported product records.
+6. After deployment, verify `/api/health`, then test signup/login, product images, ordering, and order cancellation.
+
+The Render service reads `MONGO_URI` and `UPLOADS_DIR` from its environment. A local `.env.example` is provided; copy it to `.env` for development and never commit `.env`.
+
+Security note: an earlier version of this repository tracked `vendor-app-backend/.env`. It is now excluded from the current Git index, but earlier commits may still contain values from that file. Rotate any credentials it held before deploying or sharing the repository.
+
 ## Usage
 
 1. Signup as vendor or supplier

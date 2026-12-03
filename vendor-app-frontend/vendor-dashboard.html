@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Vendor Dashboard - RuchiBazaar</title>
+  <script src="api-config.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap');
@@ -29,6 +30,13 @@
       -webkit-text-fill-color: transparent;
       font-weight: bold;
     }
+
+    .spend-bar {
+      min-height: 0;
+      background: linear-gradient(to top, #4f46e5, #818cf8);
+      border-radius: 0.5rem 0.5rem 0 0;
+      transition: height 0.3s ease;
+    }
   </style>
 </head>
 <body class="flex h-screen">
@@ -41,7 +49,6 @@
       <a href="vendor-profile.html" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">👤 My Profile</a>
       <a href="vendor-orders.html" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">📦 My Orders</a>
       <a href="marketplace.html" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">🛍️ Marketplace</a>
-      <a href="#" class="block px-4 py-2 rounded hover:bg-indigo-100 text-gray-800 font-medium">⚙️ Settings</a>
     </nav>
   </aside>
 
@@ -77,6 +84,68 @@
       </div>
     </div>
 
+    <section class="mb-8">
+      <h2 class="text-2xl highlight-title text-gray-800 mb-4">Your Business at a Glance</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-5">
+        <div class="glass-box shadow border-t-4 border-indigo-400">
+          <p class="text-sm text-gray-600">Spent This Month</p>
+          <p id="monthSpend" class="text-2xl font-semibold text-gray-800 mt-2">₹0</p>
+          <p class="text-xs text-gray-500 mt-1">On delivered orders</p>
+        </div>
+        <div class="glass-box shadow border-t-4 border-green-400">
+          <p class="text-sm text-gray-600">Average Completed Order</p>
+          <p id="averageOrderValue" class="text-2xl font-semibold text-gray-800 mt-2">₹0</p>
+          <p class="text-xs text-gray-500 mt-1">Based on delivered orders</p>
+        </div>
+        <div class="glass-box shadow border-t-4 border-orange-400">
+          <p class="text-sm text-gray-600">Most Ordered Product</p>
+          <p id="topProduct" class="text-xl font-semibold text-gray-800 mt-2">No orders yet</p>
+          <p id="topProductDetail" class="text-xs text-gray-500 mt-1">Your order trends will appear here</p>
+        </div>
+        <div class="glass-box shadow border-t-4 border-red-400">
+          <p class="text-sm text-gray-600">Cancelled Orders</p>
+          <p id="cancelledOrders" class="text-2xl font-semibold text-gray-800 mt-2">0</p>
+          <p class="text-xs text-gray-500 mt-1">Orders withdrawn or cancelled</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <div class="glass-box shadow xl:col-span-2">
+          <div class="flex justify-between items-start mb-3">
+            <div>
+              <h3 class="text-lg font-semibold text-gray-800">Delivered Spend</h3>
+              <p class="text-sm text-gray-600">Month-by-month over the last six months</p>
+            </div>
+          </div>
+          <div id="monthlySpendChart" class="flex items-end gap-3 h-40 pt-4" aria-label="Monthly delivered spend chart"></div>
+        </div>
+        <div class="glass-box shadow">
+          <h3 class="text-lg font-semibold text-gray-800">Order Status Breakdown</h3>
+          <p class="text-sm text-gray-600 mb-5">How your orders are progressing</p>
+          <div class="flex h-3 overflow-hidden rounded-full bg-gray-200 mb-4">
+            <span id="pendingStatusBar" class="bg-yellow-400 h-full"></span>
+            <span id="deliveredStatusBar" class="bg-green-500 h-full"></span>
+            <span id="cancelledStatusBar" class="bg-red-400 h-full"></span>
+          </div>
+          <div class="space-y-3 text-sm">
+            <div class="flex justify-between"><span class="text-yellow-700">● Pending</span><strong id="pendingStatusCount">0</strong></div>
+            <div class="flex justify-between"><span class="text-green-700">● Delivered</span><strong id="deliveredStatusCount">0</strong></div>
+            <div class="flex justify-between"><span class="text-red-700">● Cancelled</span><strong id="cancelledStatusCount">0</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="glass-box shadow mb-8">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-2xl highlight-title text-gray-800">Recent Orders</h2>
+        <a href="vendor-orders.html" class="text-indigo-700 font-medium hover:underline">View all</a>
+      </div>
+      <div id="recentOrders" class="space-y-3">
+        <p class="text-gray-600">Loading recent orders...</p>
+      </div>
+    </section>
+
     <!-- Quick Actions Section -->
     <h2 class="text-2xl highlight-title text-gray-800 mb-4">Quick Actions</h2>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -101,7 +170,143 @@
   <script>
     function logout() {
       localStorage.removeItem("supplierId");
+      localStorage.removeItem("userRole");
       window.location.href = "index.html";
+    }
+
+    function renderRecentOrders(orders) {
+      const container = document.getElementById("recentOrders");
+      container.innerHTML = "";
+
+      const recentOrders = [...orders]
+        .sort((a, b) => new Date(b.orderDate) - new Date(a.orderDate))
+        .slice(0, 3);
+
+      if (recentOrders.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-6">
+            <p class="text-gray-600 mb-3">No orders yet. Your recent orders will appear here.</p>
+            <a href="marketplace.html" class="inline-block bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700">Browse Marketplace</a>
+          </div>`;
+        return;
+      }
+
+      const statusClasses = {
+        pending: "bg-yellow-100 text-yellow-800",
+        delivered: "bg-green-100 text-green-800",
+        cancelled: "bg-red-100 text-red-800"
+      };
+
+      recentOrders.forEach(order => {
+        const row = document.createElement("a");
+        row.href = "vendor-orders.html";
+        row.className = "flex flex-wrap justify-between items-center gap-3 p-4 bg-white bg-opacity-70 rounded-lg border-l-4 border-indigo-400 hover:bg-white transition";
+
+        const details = document.createElement("div");
+        const productName = document.createElement("p");
+        productName.className = "font-semibold text-indigo-800";
+        productName.textContent = order.productName || "Order";
+
+        const orderInfo = document.createElement("p");
+        orderInfo.className = "text-sm text-gray-600 mt-1";
+        const orderDate = new Date(order.orderDate);
+        const formattedDate = Number.isNaN(orderDate.getTime()) ? "Date unavailable" : orderDate.toLocaleDateString();
+        orderInfo.textContent = `${order.quantity} ${order.unit} · ${formattedDate}`;
+        details.append(productName, orderInfo);
+
+        const summary = document.createElement("div");
+        summary.className = "flex items-center gap-3";
+        const total = document.createElement("span");
+        total.className = "font-semibold text-gray-800";
+        total.textContent = `₹${Number(order.totalAmount || 0)}`;
+
+        const status = document.createElement("span");
+        status.className = `px-3 py-1 rounded-full text-xs font-semibold ${statusClasses[order.status] || "bg-gray-100 text-gray-700"}`;
+        status.textContent = order.status || "unknown";
+
+        summary.append(total, status);
+        row.append(details, summary);
+        container.appendChild(row);
+      });
+    }
+
+    function renderPerformanceInsights(orders) {
+      const deliveredOrders = orders.filter(order => order.status === "delivered");
+      const pendingCount = orders.filter(order => order.status === "pending").length;
+      const deliveredCount = deliveredOrders.length;
+      const cancelledCount = orders.filter(order => order.status === "cancelled").length;
+      const totalDeliveredSpend = deliveredOrders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
+      const now = new Date();
+      const monthSpend = deliveredOrders.reduce((sum, order) => {
+        const orderDate = new Date(order.orderDate);
+        return orderDate.getFullYear() === now.getFullYear() && orderDate.getMonth() === now.getMonth()
+          ? sum + Number(order.totalAmount || 0)
+          : sum;
+      }, 0);
+      const formatCurrency = amount => `₹${Number(amount || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+      document.getElementById("monthSpend").textContent = formatCurrency(monthSpend);
+      document.getElementById("averageOrderValue").textContent = formatCurrency(
+        deliveredCount ? totalDeliveredSpend / deliveredCount : 0
+      );
+      document.getElementById("cancelledOrders").textContent = cancelledCount;
+      document.getElementById("pendingStatusCount").textContent = pendingCount;
+      document.getElementById("deliveredStatusCount").textContent = deliveredCount;
+      document.getElementById("cancelledStatusCount").textContent = cancelledCount;
+
+      const productCounts = new Map();
+      orders.filter(order => order.status !== "cancelled").forEach(order => {
+        const productName = order.productName || "Unnamed product";
+        productCounts.set(productName, (productCounts.get(productName) || 0) + 1);
+      });
+      const topProduct = [...productCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+      document.getElementById("topProduct").textContent = topProduct ? topProduct[0] : "No orders yet";
+      document.getElementById("topProductDetail").textContent = topProduct
+        ? `Ordered ${topProduct[1]} time${topProduct[1] === 1 ? "" : "s"}`
+        : "Your order trends will appear here";
+
+      const months = Array.from({ length: 6 }, (_, index) => {
+        const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
+        const amount = deliveredOrders.reduce((sum, order) => {
+          const orderDate = new Date(order.orderDate);
+          return orderDate.getFullYear() === date.getFullYear() && orderDate.getMonth() === date.getMonth()
+            ? sum + Number(order.totalAmount || 0)
+            : sum;
+        }, 0);
+        return { label: date.toLocaleDateString(undefined, { month: "short" }), amount };
+      });
+      const maxSpend = Math.max(...months.map(month => month.amount), 0);
+      const chart = document.getElementById("monthlySpendChart");
+      chart.innerHTML = "";
+      months.forEach(month => {
+        const column = document.createElement("div");
+        column.className = "flex flex-col items-center justify-end flex-1 h-full";
+
+        const value = document.createElement("span");
+        value.className = "text-xs text-gray-600 mb-1";
+        value.textContent = month.amount ? formatCurrency(month.amount) : "—";
+
+        const bar = document.createElement("div");
+        bar.className = "spend-bar w-full";
+        bar.style.height = maxSpend && month.amount ? `${Math.max(8, month.amount / maxSpend * 70)}%` : "0";
+        bar.title = `${month.label}: ${formatCurrency(month.amount)}`;
+
+        const label = document.createElement("span");
+        label.className = "text-xs text-gray-600 mt-2";
+        label.textContent = month.label;
+
+        column.append(value, bar, label);
+        chart.appendChild(column);
+      });
+
+      const totalOrders = orders.length;
+      [
+        ["pendingStatusBar", pendingCount],
+        ["deliveredStatusBar", deliveredCount],
+        ["cancelledStatusBar", cancelledCount]
+      ].forEach(([id, count]) => {
+        document.getElementById(id).style.width = totalOrders ? `${count / totalOrders * 100}%` : "0";
+      });
     }
 
     async function loadDashboard() {
@@ -112,10 +317,12 @@
       }
 
       try {
-        const res = await fetch(`http://localhost:5000/api/orders/vendor/${vendorId}`);
+        const res = await fetch(apiUrl(`/api/orders/vendor/${vendorId}`));
         if (!res.ok) throw new Error("Failed to fetch orders");
         
         const orders = await res.json();
+        renderRecentOrders(orders);
+        renderPerformanceInsights(orders);
 
         const totalOrders = orders.length;
         const deliveredOrders = orders.filter(order => order.status === "delivered").length;

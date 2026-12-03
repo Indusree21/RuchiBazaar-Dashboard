@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Orders Received - RuchiBazaar</title>
+  <script src="api-config.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap');
@@ -38,10 +39,9 @@
     <div class="text-2xl ruchi-logo mb-4">🛒 <span>RuchiBazaar</span></div>
     <nav class="space-y-3 mt-4 flex-grow">
       <a href="supplier-dashboard.html" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">🏠 Dashboard</a>
-      <a href="#" id="profileLink" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">👤 My Profile</a>
-      <a href="#" id="productsLink" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">📦 My Products</a>
+      <a href="supplier-dashboard.html?section=profile" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">👤 My Profile</a>
+      <a href="supplier-dashboard.html?section=products" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">📦 My Products</a>
       <a href="supplier-orders.html" class="block px-4 py-2 rounded bg-green-100 text-gray-800 font-medium">📝 Orders Received</a>
-      <a href="#" class="block px-4 py-2 rounded hover:bg-green-100 text-gray-800 font-medium">⚙️ Settings</a>
     </nav>
     <button onclick="logout()" class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 transition mt-auto">
       Logout
@@ -76,7 +76,7 @@
       }
 
       try {
-        const res = await fetch(`http://localhost:5000/api/orders/supplier/${supplierId}`);
+        const res = await fetch(apiUrl(`/api/orders/supplier/${supplierId}`));
         if (!res.ok) throw new Error("Failed to fetch orders");
         
         const orders = await res.json();
@@ -137,7 +137,7 @@
 
     async function updateOrderStatus(orderId, status) {
       try {
-        const res = await fetch(`http://localhost:5000/api/orders/${orderId}/status`, {
+        const res = await fetch(apiUrl(`/api/orders/${orderId}/status`), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status })
