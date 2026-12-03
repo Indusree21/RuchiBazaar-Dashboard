@@ -2,6 +2,8 @@
 
 RuchiBazaar is a web marketplace that connects street-food vendors with suppliers of vegetables and other ingredients. Suppliers list products and manage incoming orders; vendors browse listings, build a cart, and place or withdraw orders.
 
+**Live app:** [https://ruchibazaar.onrender.com](https://ruchibazaar.onrender.com)
+
 ## Contents
 
 - [Features](#features)
