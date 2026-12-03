@@ -2,18 +2,12 @@ services:
   - type: web
     name: ruchibazaar
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: cd vendor-app-backend && npm ci
     startCommand: cd vendor-app-backend && npm start
     healthCheckPath: /api/health
-    disk:
-      name: ruchibazaar-uploads
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
-      - key: UPLOADS_DIR
-        value: /var/data/uploads
       - key: MONGO_URI
         sync: false

@@ -198,13 +198,13 @@ Never commit `.env`. Use `.env.example` as the local template and set production
 
 ## Deploy to Render and MongoDB Atlas
 
-`render.yaml` defines one Render web service that serves both the frontend and API. It also defines a 1 GB persistent disk for product images and expects the `MONGO_URI` environment variable. The Blueprint uses Render's paid Starter service plan because persistent disks require a paid service.
+`render.yaml` defines one Render Free web service that serves both the frontend and API. Use a MongoDB Atlas M0 free cluster if your account and region are eligible. Review both providers' current limits; free services may sleep after inactivity and are intended for demos, not production uptime.
 
 1. Push the repository to GitHub and create a new Render Blueprint from it.
-2. Create or select a MongoDB Atlas cluster and database user. Configure Atlas Network Access to allow the Render service's outbound IP ranges.
-3. When Render prompts for `MONGO_URI`, enter the Atlas connection string as a secret environment value. Do not put it in `render.yaml`, `.env.example`, or source code.
+2. Create or select a MongoDB Atlas M0 cluster and database user. Configure Atlas Network Access for Render's outbound IP ranges.
+3. When Render prompts for `MONGO_URI`, add the Atlas connection string directly as a secret environment value in Render. Never commit it or share it in chat.
 4. Wait for `/api/health` to report `{"status":"ok"}`. Render serves the frontend at `/`, API routes under `/api`, and images under `/uploads`.
-5. Existing image files in `vendor-app-backend/uploads/` are copied to the persistent disk on startup if they are missing there. Include the image files referenced by any product records you migrate.
+5. Free services do not have a persistent disk. Existing files in `vendor-app-backend/uploads/` are copied into the service's local filesystem on startup, but images uploaded through the app can be lost when Render restarts or redeploys the service. MongoDB data remains in Atlas.
 6. To migrate existing MongoDB data, use MongoDB Database Tools (`mongodump` and `mongorestore`) and keep the dump outside this repository. For example, set `SOURCE_MONGO_URI` and `ATLAS_MONGO_URI` in a private PowerShell session, then run:
 
    ```powershell
